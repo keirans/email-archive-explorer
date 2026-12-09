@@ -24,7 +24,7 @@ from email_archive_explorer.drivers import ArchiveDriverRegistry, EmlDirDriver
 
 MAX_ENTRIES = 2000
 _EML_SCAN_LIMIT = 500
-ARCHIVE_GLOBS = "*.pst *.ost *.mbox *.mbx *.eml"
+ARCHIVE_GLOBS = "*.pst *.ost *.olm *.mbox *.mbx *.eml"
 
 
 class BrowseError(Exception):

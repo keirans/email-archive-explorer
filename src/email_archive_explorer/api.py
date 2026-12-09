@@ -133,7 +133,7 @@ def create_app(
     app = FastAPI(
         title="Email Archive Explorer API",
         version="0.1.0",
-        description="REST API for exploring, searching, and exporting email archives (PST, MBOX, EML).",
+        description="REST API for exploring, searching, and exporting email archives (PST, OLM, MBOX, EML).",
         lifespan=lifespan,
     )
 

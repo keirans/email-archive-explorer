@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import mailbox
+import zipfile
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from email_archive_explorer.drivers import (
     BaseArchiveDriver,
     EmlDirDriver,
     MboxDriver,
+    OlmDriver,
     PstDriver,
     detect_driver,
 )
@@ -88,6 +90,27 @@ def mbox_file(tmp_path) -> Path:
     return path
 
 
+
+
+@pytest.fixture()
+def olm_file(tmp_path) -> Path:
+    path = tmp_path / "Mac Archive.olm"
+    xml = """<emails xml:space="preserve" elementCount="1"><email xml:space="preserve">
+<OPFMessageCopySubject>OLM hello</OPFMessageCopySubject>
+<OPFMessageCopyFromAddresses><emailAddress OPFContactEmailAddressName="Alice Example" OPFContactEmailAddressAddress="alice@example.com" /></OPFMessageCopyFromAddresses>
+<OPFMessageCopyToAddresses><emailAddress OPFContactEmailAddressName="Bob Builder" OPFContactEmailAddressAddress="bob@example.com" /></OPFMessageCopyToAddresses>
+<OPFMessageCopyReceivedTime>2024-01-02T03:04:05</OPFMessageCopyReceivedTime>
+<OPFMessageCopyMessageID>olm-1@example.com</OPFMessageCopyMessageID>
+<OPFMessageCopyBody>Hello from OLM</OPFMessageCopyBody>
+<OPFMessageCopyHTMLBody>&lt;p&gt;Hello &lt;b&gt;from OLM&lt;/b&gt;&lt;/p&gt;</OPFMessageCopyHTMLBody>
+</email></emails>"""
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("Categories.xml", "<categories />")
+        zf.writestr("Accounts/alice@example.com/com.microsoft.__Messages/Inbox/message_00000.xml", xml)
+        zf.writestr("Accounts/alice@example.com/com.microsoft.__Messages/Inbox/com.microsoft.__Attachments/00000_0000", PDF_BYTES)
+    return path
+
+
 @pytest.fixture()
 def eml_dir(tmp_path) -> Path:
     root = tmp_path / "Exported Mail"
@@ -117,7 +140,7 @@ def maildir(tmp_path) -> Path:
 
 
 def test_builtin_drivers_registered_in_probe_order():
-    assert ArchiveDriverRegistry.drivers()[:3] == [PstDriver, MboxDriver, EmlDirDriver]
+    assert ArchiveDriverRegistry.drivers()[:4] == [PstDriver, OlmDriver, MboxDriver, EmlDirDriver]
 
 
 @pytest.mark.parametrize("driver_cls", ArchiveDriverRegistry.drivers())
@@ -141,6 +164,10 @@ def test_probe_real_pst(real_pst):
     drv = detect_driver(real_pst)
     assert isinstance(drv, PstDriver)
     assert drv.describe().startswith("Outlook PST (")
+
+
+def test_probe_olm(olm_file):
+    assert isinstance(detect_driver(olm_file), OlmDriver)
 
 
 def test_probe_mbox(mbox_file, tmp_path):
@@ -187,6 +214,22 @@ def test_probe_unsupported_raises_value_error(tmp_path):
 # ---------------------------------------------------------------------------
 # 3. Pluggable indexing
 # ---------------------------------------------------------------------------
+
+
+def test_index_olm(olm_file, tmp_path):
+    db = tmp_path / "olm.db"
+    assert build_index(olm_file, db) == 1
+    conn = get_db_connection(db)
+    info = get_archive_info(conn, olm_file)
+    assert info.format == "Outlook for Mac OLM (ZIP/XML)"
+    assert info.total_folders == 1
+    assert info.total_messages == 1
+    assert info.total_attachments == 1
+    rows = conn.execute("SELECT subject, sender_name, sender_email, body_preview FROM messages").fetchall()
+    assert rows[0]["subject"] == "OLM hello"
+    assert rows[0]["sender_email"] == "alice@example.com"
+    assert "Hello from OLM" in rows[0]["body_preview"]
+    conn.close()
 
 
 def test_index_mbox(mbox_file, tmp_path):
@@ -335,7 +378,7 @@ def test_mbox_driver_never_opens_for_writing(mbox_file):
 # ---------------------------------------------------------------------------
 
 
-def test_scan_discovers_all_formats(tmp_path, mbox_file, eml_dir, maildir):
+def test_scan_discovers_all_formats(tmp_path, mbox_file, olm_file, eml_dir, maildir):
     data = tmp_path / "data"
     (data / "mail").mkdir(parents=True)
     (data / "mail" / "Inbox.mbox").write_bytes(mbox_file.read_bytes())
@@ -343,6 +386,7 @@ def test_scan_discovers_all_formats(tmp_path, mbox_file, eml_dir, maildir):
     (data / "mail" / "Inbox.mbox.msf").write_text("thunderbird index, not an archive")
     (data / "work").mkdir()
     (data / "work" / "fake.pst").write_bytes(b"!BDN" + b"\x00" * 60)
+    (data / "work" / "Mac Archive.olm").write_bytes(olm_file.read_bytes())
     eml_dir.rename(data / "Exported Mail")
     maildir.rename(data / "Maildir")
     (data / ".hidden").mkdir()
@@ -355,6 +399,7 @@ def test_scan_discovers_all_formats(tmp_path, mbox_file, eml_dir, maildir):
         "mail/Inbox.mbox",
         "mail/Thunderbird_Sent",
         "work/fake.pst",
+        "work/Mac Archive.olm",
         # EML folders are registered once each; their sub-folders are not
         "Exported Mail/Inbox",
         "Exported Mail/Projects/2003",
@@ -363,6 +408,7 @@ def test_scan_discovers_all_formats(tmp_path, mbox_file, eml_dir, maildir):
     types = {a.name: a.format_type for a in mgr.get_known_archives()}
     assert types["Inbox.mbox"] == "mbox"
     assert types["fake.pst"] == "pst"
+    assert types["Mac Archive.olm"] == "olm"
     assert types["Maildir"] == "eml_dir"
 
 

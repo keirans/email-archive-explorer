@@ -13,7 +13,7 @@ I wrote the specs and kicked off the development while I was mowing my lawn. Whe
 
 ## Overview
 
-Browse, search and mine old email archives in your web browser: Outlook `.pst`/`.ost` files, MBOX mailboxes and folders of `.eml` files or Maildirs. It runs locally on Linux or macOS and doesn't need Windows, Outlook or Office.
+Browse, search and mine old email archives in your web browser: Outlook `.pst`/`.ost` files, Outlook for Mac `.olm` exports, MBOX mailboxes and folders of `.eml` files or Maildirs. It runs locally on Linux or macOS and doesn't need Windows, Outlook or Office.
 
 **Archives are only ever opened read-only, and nothing leaves your machine.** A small SQLite index is built in `.cache/` for fast browsing and search. The server listens on `127.0.0.1` only.
 
@@ -38,6 +38,7 @@ Browse, search and mine old email archives in your web browser: Outlook `.pst`/`
 | Format | Detected by | Notes |
 |---|---|---|
 | Outlook PST / OST | `!BDN` header | ANSI and Unicode, via `libpff-python` |
+| Outlook for Mac OLM | ZIP/XML package | Mac Outlook exports, parsed read-only in place |
 | MBOX | `From ` envelope line | Unix, Thunderbird, Gmail Takeout |
 | EML folder / Maildir | `.eml` files, or `cur/` + `new/` | Sub-directories become folders |
 
