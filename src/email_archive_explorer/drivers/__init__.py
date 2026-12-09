@@ -7,10 +7,11 @@ probe order: the most specific magic-byte checks come first.
 from email_archive_explorer.drivers.base import BaseArchiveDriver
 from email_archive_explorer.drivers.eml_dir_driver import EmlDirDriver
 from email_archive_explorer.drivers.mbox_driver import MboxDriver
+from email_archive_explorer.drivers.olm_driver import OlmDriver
 from email_archive_explorer.drivers.pst_driver import PstDriver
 from email_archive_explorer.drivers.registry import ArchiveDriverRegistry, detect_driver
 
-for _driver in (PstDriver, MboxDriver, EmlDirDriver):
+for _driver in (PstDriver, OlmDriver, MboxDriver, EmlDirDriver):
     ArchiveDriverRegistry.register(_driver)
 
 __all__ = [
@@ -18,6 +19,7 @@ __all__ = [
     "BaseArchiveDriver",
     "EmlDirDriver",
     "MboxDriver",
+    "OlmDriver",
     "PstDriver",
     "detect_driver",
 ]
